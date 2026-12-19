@@ -60,7 +60,6 @@ std::future<std::string> run_three_stage_pipeline(
     auto final_promise = std::make_shared<std::promise<std::string>>();
     auto final_future = final_promise->get_future();
 
-    // Этап 1: парсинг HTTP-запроса (packaged_task -> future)
     pool.submit([&pool, &router, final_promise, raw = std::move(raw_request)]() mutable {
         try {
             ParseResult parsed = try_parse_http_request(raw);
@@ -71,12 +70,10 @@ std::future<std::string> run_three_stage_pipeline(
                 return;
             }
 
-            // Этап 2: обработка бизнес-логики (8 ручек API)
             pool.submit([&pool, &router, final_promise, req = std::move(parsed.request)]() mutable {
                 try {
                     HttpResponse resp = router.handle(req);
 
-                    // Этап 3: сериализация ответа и запись в std::promise
                     pool.submit([final_promise, resp = std::move(resp)]() {
                         try {
                             final_promise->set_value(serialize_http_response(resp));
