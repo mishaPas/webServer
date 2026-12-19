@@ -198,7 +198,6 @@ bool parse_uint64(std::string_view sv, uint64_t& out) {
 HttpResponse Router::handle(const HttpRequest& req) const {
     const bool ka = req.keep_alive;
 
-    // 1. GET /health
     if (req.path == "/health") {
         if (req.method != "GET") {
             return HttpResponse{405, "{\"error\":\"method not allowed\"}", ka};
@@ -206,7 +205,6 @@ HttpResponse Router::handle(const HttpRequest& req) const {
         return HttpResponse{200, "{\"status\":\"ok\"}", ka};
     }
 
-    // 2 и 4. /items (GET list, POST create)
     if (req.path == "/items") {
         if (req.method == "GET") {
             std::size_t offset = 0;
@@ -246,13 +244,11 @@ HttpResponse Router::handle(const HttpRequest& req) const {
         return HttpResponse{405, "{\"error\":\"method not allowed\"}", ka};
     }
 
-    // Ручки вида /items/{id} и /items/{id}/increment
     const std::string prefix = "/items/";
     if (req.path.rfind(prefix, 0) == 0) {
         std::string_view rest = std::string_view(req.path).substr(prefix.size());
         std::size_t slash = rest.find('/');
 
-        // 8. POST /items/{id}/increment
         if (slash != std::string_view::npos) {
             std::string_view id_sv = rest.substr(0, slash);
             std::string_view sub = rest.substr(slash + 1);
@@ -278,13 +274,11 @@ HttpResponse Router::handle(const HttpRequest& req) const {
             return HttpResponse{200, item_to_json(*updated), ka};
         }
 
-        // /items/{id}
         uint64_t id = 0;
         if (!parse_uint64(rest, id)) {
             return HttpResponse{404, "{\"error\":\"not found\"}", ka};
         }
 
-        // 3. GET /items/{id}
         if (req.method == "GET") {
             auto item = storage_.get(id);
             if (!item) {
@@ -293,7 +287,6 @@ HttpResponse Router::handle(const HttpRequest& req) const {
             return HttpResponse{200, item_to_json(*item), ka};
         }
 
-        // 5. PUT /items/{id}
         if (req.method == "PUT") {
             auto parsed = MiniJsonParser(req.body).parse_object();
             if (!parsed) {
@@ -322,7 +315,6 @@ HttpResponse Router::handle(const HttpRequest& req) const {
             return HttpResponse{200, item_to_json(*res.item), ka};
         }
 
-        // 6. PATCH /items/{id}
         if (req.method == "PATCH") {
             auto parsed = MiniJsonParser(req.body).parse_object();
             if (!parsed) {
@@ -354,7 +346,6 @@ HttpResponse Router::handle(const HttpRequest& req) const {
             return HttpResponse{200, item_to_json(*res.item), ka};
         }
 
-        // 7. DELETE /items/{id}
         if (req.method == "DELETE") {
             if (!storage_.remove(id)) {
                 return HttpResponse{404, "{\"error\":\"not found\"}", ka};
